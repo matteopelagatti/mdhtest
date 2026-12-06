@@ -12,3 +12,12 @@ export(mdh_reg)
 export(mdh_regressors)
 export(mdh_seq)
 export(mdh_weights)
+importFrom(stats,
+  dnorm,
+  fft,
+  mvfft,
+  pchisq,
+  pf,
+  rnorm,
+  var
+)

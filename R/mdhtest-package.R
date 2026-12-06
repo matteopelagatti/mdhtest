@@ -24,4 +24,5 @@
 #' Pelagatti, M. (2026). Testing the martingale difference hypothesis with rank-transformed
 #' spline regressions. Working paper, University of Milano-Bicocca.
 #' @keywords internal
+#' @importFrom stats dnorm fft mvfft pchisq pf rnorm var
 "_PACKAGE"
