@@ -34,6 +34,7 @@ First version.
 
 ## Infrastructure
 
-* Continuous integration runs `R CMD check` on Linux only (`check-release`), because GitHub
-  Actions minutes are limited on private repositories. Switch to `check-standard` (Linux, macOS
-  and Windows) when the repository becomes public.
+* Continuous integration runs `R CMD check` with `check-standard`: macOS and Windows (R
+  release) and Linux (R devel, release and oldrel-1). The repository is public, so GitHub
+  Actions minutes are not limited; a private repository would call for `check-release`
+  (Linux only) instead.

@@ -32,8 +32,7 @@ smooth test of Escanciano and Mayoral (2010).
 
 ## Installation
 
-The repository is private for now. With a GitHub personal access token that can read it
-(stored, for example, in the `GITHUB_PAT` environment variable):
+Install the development version from GitHub:
 
 ``` r
 # install.packages("remotes")
