@@ -1,0 +1,35 @@
+Package: mdhtest
+Title: Tests of the Martingale Difference Hypothesis
+Version: 0.1.0
+Authors@R: 
+    person("Matteo", "Pelagatti", , "matteo.pelagatti@unimib.it", role = c("aut", "cre"))
+Description: Tests of the martingale difference hypothesis for a time series:
+    the conditional mean given the past is zero, or constant. The main tests
+    regress the series on cubic B-splines of the ranks of its lags (additive,
+    tensor, cross and projection designs) and use F, likelihood-ratio,
+    heteroskedasticity-robust Wald or robust score statistics with tabulated
+    or wild-bootstrap critical values; sequential tests on Legendre
+    polynomials of the ranks use adaptive Neyman and order-selection
+    functionals. Five competing tests are included: the automatic portmanteau
+    test of Escanciano and Lobato (2009),
+    the automatic variance ratio test of Choi (1999), the test of Dominguez
+    and Lobato (2003), the generalized spectral test of Escanciano and
+    Velasco (2006) and the data-driven smooth test of Escanciano and Mayoral
+    (2010).
+License: GPL (>= 3)
+Depends: 
+    R (>= 4.1)
+Imports: 
+    stats,
+    splines
+Suggests: 
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0),
+    vrtest,
+    parallel
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)

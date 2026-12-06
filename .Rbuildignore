@@ -1,0 +1,10 @@
+^mdhtest\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^README\.Rmd$
+^CLAUDE\.md$
+^dev$
+^\.claude$
+^data-raw$
+^\.github$
+^inst/paper/output$

@@ -53,3 +53,9 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+.Rproj.user
+inst/doc
+.Rhistory
+.RData
+dev/paper/
+inst/paper/output/
