@@ -13,7 +13,8 @@ test_that("the simulated processes replay the Python draws exactly", {
   cases <- utils::read.csv(test_path("fixtures", "dgp_replay_cases.csv"), stringsAsFactors = FALSE)
   draws <- utils::read.csv(test_path("fixtures", "dgp_replay_draws.csv.gz"), stringsAsFactors = FALSE)
   series <- utils::read.csv(test_path("fixtures", "dgp_replay_series.csv.gz"))
-  replay <- function(d) {
+  # shift: move the beta draws by that many units in the last place (see LOGISTIC below)
+  replay <- function(d, shift = 0) {
     streams <- split(d, d$draw)
     streams <- streams[order(as.integer(names(streams)))]
     used <- 0L
@@ -23,10 +24,12 @@ test_that("the simulated processes replay the Python draws exactly", {
       stopifnot(s$kind[1] == kind, nrow(s) == n)
       s$value[order(s$pos)]
     }
+    ulp <- function(x) 2^(floor(log2(abs(x))) - 52)
     list(norm = function(n) take("norm", n), t = function(n, df) take("t", n),
-         beta = function(n, a, b) take("beta", n), n_used = function() used,
-         n_streams = function() length(streams))
+         beta = function(n, a, b) { x <- take("beta", n); x + shift * ulp(x) },
+         n_used = function() used, n_streams = function() length(streams))
   }
+  rel_err <- function(y_r, y_py) max(abs(y_r - y_py) / pmax(1, abs(y_py)))
   gen_for <- function(fam, dgp, c) switch(fam,
     main = env$ALL_DGPS[[dgp]], heavy = env$HEAVY_DGPS[[dgp]], emv = env$EMV_DGPS[[dgp]],
     local = function(T, draw) env$local_dgp(T, as.numeric(c), dgp, draw = draw))
@@ -36,10 +39,20 @@ test_that("the simulated processes replay the Python draws exactly", {
     dr <- replay(draws[draws$case == cs$case, ])
     sel <- series$case == cs$case
     y_py <- series$value[sel][order(series$pos[sel])]
-    y_r <- gen_for(cs$family, cs$dgp, cs$c)(cs$T, draw = dr)
+    gen <- gen_for(cs$family, cs$dgp, cs$c)
+    y_r <- gen(cs$T, draw = dr)
     expect_identical(dr$n_used(), dr$n_streams(), label = paste(cs$family, cs$dgp, "draws used"))
     expect_length(y_r, length(y_py))
-    expect_lte(max(abs(y_r - y_py) / pmax(1, abs(y_py))), 1e-10)
+    err <- rel_err(y_r, y_py)
+    # LOGISTIC iterates the chaotic map x <- 4x(1 - x) 80 times from a beta draw, so an error
+    # of one unit in the last place of the starting value grows to order 1. R's decimal parser
+    # uses long double, which is plain double on some platforms (macOS on Apple silicon): there
+    # the CSV value can be read one ulp off. The generator is still checked exactly: one of the
+    # starting values within 2 ulps of the parsed one must reproduce the Python series.
+    if (cs$dgp == "LOGISTIC" && err > 1e-10)
+      err <- min(vapply(c(-2, -1, 1, 2), function(k)
+        rel_err(gen(cs$T, draw = replay(draws[draws$case == cs$case, ], shift = k)), y_py), 0))
+    expect_lte(err, 1e-10, label = paste(cs$family, cs$dgp, "relative error"))
   }
 })
 
