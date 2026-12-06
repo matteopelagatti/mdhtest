@@ -387,10 +387,9 @@ fig_local_mc <- function(rates, theory, file) {
   titles <- c(linear = "(a) linear", quadratic = "(b) quadratic", cos4 = "(c) oscillating",
               product = "(d) interaction")
   grDevices::pdf(file, width = 6.6, height = 5.6)
-  on.exit(grDevices::dev.off())
-  op <- graphics::par(mfrow = c(2, 2), mar = c(3.6, 3.8, 1.8, 0.6), oma = c(3.2, 0, 0, 0),
-                      mgp = c(2.2, 0.6, 0), las = 1, cex = 0.85)
-  on.exit(graphics::par(op), add = TRUE)
+  on.exit(grDevices::dev.off())      # the device is ours: no need to restore par()
+  graphics::par(mfrow = c(2, 2), mar = c(3.6, 3.8, 1.8, 0.6), oma = c(3.2, 0, 0, 0),
+                mgp = c(2.2, 0.6, 0), las = 1, cex = 0.85)
   T <- if (is.null(rates)) NA else rates$T[1]
   for (g in names(titles)) {
     graphics::plot(NA, xlim = c(0, 6), ylim = c(0, 1.02), xlab = "drift c", ylab = "power",
