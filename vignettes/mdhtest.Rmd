@@ -8,12 +8,209 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>"
-)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r setup}
 library(mdhtest)
 ```
+
+A series $Y_t$ is a *martingale difference sequence* (MDS) when its conditional mean given its
+past, $\mathcal F_{t-1}$, does not depend on that past. mdhtest tests this hypothesis with the
+rank/spline regression tests of Pelagatti (2026), and implements the five tests the paper compares
+them with. This vignette uses $B = 199$ bootstrap replications throughout, so that it runs in
+well under a minute; use the default $B = 499$ or more in applications.
+
+## Hypotheses
+
+Two forms of the hypothesis are tested:
+
+* $H_0^{(\mu)}$: $E[Y_t \mid \mathcal F_{t-1}] = \mu$ for some constant $\mu$ (`null = "mean"`,
+  the default): the usual form for asset returns, whose mean is free;
+* $H_0^{(0)}$: $E[Y_t \mid \mathcal F_{t-1}] = 0$ (`null = "zero"`): the hypothesis proper, for
+  example for the residuals of a model.
+
+Under either hypothesis $Y_t$ may be conditionally heteroskedastic, and nothing is assumed about
+its higher moments beyond a finite variance. That is why the tests below use heteroskedasticity-
+robust statistics or a wild bootstrap.
+
+## The regression test
+
+`mdh_reg()` regresses $Y_t$ on cubic B-spline functions of the *ranks* of its own lags and tests
+the joint significance of the regressors. Each lag $Y_{t-l}$ is replaced by its normalised rank
+$U_{t,l} = \mathrm{rank}(Y_{t-l})/(N+1)$, which makes the regressors bounded, invariant to monotone
+transformations of the series and free of leverage points. With $b(u)$ the $k$ spline functions
+of $u \in [0, 1]$ ($k = 3$: cubic polynomials), four designs are available:
+
+| `design` | Regressors | $d$ (restrictions), $k = 3$ |
+|---|---|---|
+| `"additive"` (A) | $b(U_{t,1}), \dots, b(U_{t,p})$ | $3p$ |
+| `"tensor"` (T) | the additive regressors and all pairwise products | $3p(3p+1)/2$ |
+| `"cross"` (T$^\times$) | the additive regressors and the products across lags | $3p + 9p(p-1)/2$ |
+| `"projection"` (R) | $b(\cdot)$ of the ranks of $q$ random combinations $\beta_j' U_t$ | $3q$ |
+
+The additive design detects departures in which the conditional mean is a function of one lag at
+a time; the other three also detect interactions between lags, such as
+$E[Y_t \mid \mathcal F_{t-1}] = \theta\, Y_{t-1} Y_{t-2}$. The projection design does so with few
+restrictions (with two lags, $q = 3$ projections give $d = 9$ against $d = 21$ for the tensor
+design), at the cost of making the test depend on the directions drawn.
+
+```{r reg}
+y <- 100 * diff(log(EuStockMarkets[, "SMI"]))     # daily log returns, %
+set.seed(1)
+mdh_reg(y, lags = 1, B = 199)
+```
+
+The printed result gives the statistic that was bootstrapped and, below it, all four statistics
+(F, LR, robust Wald, robust score) with their asymptotic p-values and, where computed, bootstrap
+p-values. `mdh_regressors()` returns the design matrix, and `$coefficients` the fitted
+regression, which shows the form of a departure (see the illustration below).
+
+### Choosing the statistic and the critical values
+
+The paper's five recommendations (Section 8), which are also the defaults of the package:
+
+1. **Critical values from the wild bootstrap** (`critical = "bootstrap"`). The $F$ distribution
+   is valid only when the squared innovations are unrelated to the regressors; with tabulated
+   critical values the robust Wald test is liberal and the robust score test conservative as soon
+   as $d$ is not small.
+2. **Bootstrap the robust score statistic when $d \le T/30$, the $F$ statistic otherwise**
+   (`statistic = "auto"`). The score bootstrap is much more powerful when the conditional
+   variance is high in states that carry little information on the conditional mean, as under
+   stochastic volatility; the $F$ bootstrap is better when many restrictions are tested on a
+   short series.
+3. **The additive design with a few lags and $k = 3$ is a sensible default**, accompanied by a
+   design that detects interactions (three random projections of two lags, or six of three)
+   when such departures are of interest.
+4. **Keep the number of regressors small**: against smooth departures little is gained beyond
+   three functions per lag, and every additional function costs power.
+5. **Without prior information, use the sequential test with two lags, the adaptive Neyman
+   statistic and the score bootstrap** (`mdh_seq()` with its defaults).
+
+```{r designs}
+set.seed(2)
+V <- mdh_weights(199, length(y))     # the same bootstrap draws for every test
+sapply(list(A1 = list(design = "additive", lags = 1),
+            A5 = list(design = "additive", lags = 1:5),
+            T2 = list(design = "tensor", lags = 1:2),
+            R2 = list(design = "projection", lags = 1:2)),
+       function(a) do.call(mdh_reg, c(list(y, weights = V), a))$p.value)
+```
+
+## Sequential tests
+
+`mdh_seq()` lets the data choose among nested designs. The regressors, orthonormal Legendre
+polynomials of the ranks, are ordered in blocks from the simplest to the most complex (by degree
+for `spec = "SEQ1"`, one lag; by total degree of the products of the first two lags for
+`"SEQ2"`). The robust score statistics of all the nested tests share one variance estimate, so
+they are computed at once, and the adaptive Neyman (`"AN"`) or order-selection (`"OS"`) statistic
+summarises their profile. The test costs no more than the test of the largest design.
+
+```{r seq}
+set.seed(3)
+s <- mdh_seq(y, B = 199)
+s
+s$profile
+```
+
+## Competing tests
+
+The five tests compared in the paper are available with the defaults used there:
+
+| Function | Test |
+|---|---|
+| `mdh_aq()` | automatic portmanteau test (Escanciano and Lobato, 2009) |
+| `mdh_avr()` | automatic variance ratio test (Choi, 1999) with the wild bootstrap of Kim (2009) |
+| `mdh_dl()` | Cramér–von Mises and Kolmogorov–Smirnov tests (Domínguez and Lobato, 2003) |
+| `mdh_gs()` | generalized spectral test (Escanciano and Velasco, 2006) |
+| `mdh_em()` | data-driven smooth test (Escanciano and Mayoral, 2010) |
+
+The first two look at autocorrelations and are the natural choice against linear dependence; the
+Cramér–von Mises test is powerful against monotone dependence on the first lag. The regression
+test is more powerful, often by a wide margin, when the conditional mean is a non-monotone
+function of a lag or depends on an interaction between lags. The two kinds of test are best seen
+as complements.
+
+## Illustration: four European stock indices
+
+`mdh_battery()` runs a set of tests on one series. For the daily returns of the DAX, SMI, CAC and
+FTSE indices, 1991–1998 ($T = 1859$), as in Section 7 of the paper, the table gives the p-values
+of the additive regression test with one lag (`A1`) and with the default nine lags (`reg`), of
+the sequential test and of four competitors:
+
+```{r battery}
+set.seed(2026)
+res <- lapply(colnames(EuStockMarkets), function(nm) {
+  y <- 100 * diff(log(EuStockMarkets[, nm]))
+  a1 <- mdh_reg(y, lags = 1, B = 199)$p.value
+  b <- mdh_battery(y, tests = c("reg", "seq", "aq", "avr", "dl1", "gs"), B = 199)
+  c(A1 = a1, stats::setNames(b$p.value, b$test))
+})
+pv <- do.call(rbind, res)
+rownames(pv) <- colnames(EuStockMarkets)
+round(pv, 3)
+```
+
+The FTSE, whose returns have a first-order autocorrelation of about 0.09, is rejected by every
+test, and the DAX by none. The SMI is the interesting case: its first-order autocorrelation is
+only 0.05 and the autocorrelation-based tests do not reject, while the regression test with one
+lag does. The fitted regression shows why:
+
+```{r fit, fig.width = 6, fig.height = 3.8, fig.alt = "Fitted conditional mean of the SMI return against the rank of the previous day's return"}
+y <- 100 * diff(log(EuStockMarkets[, "SMI"]))
+fit <- mdh_reg(y, lags = 1, critical = "asymptotic")
+u <- seq(0.01, 0.99, by = 0.01)
+basis <- splines::splineDesign(rep(0:1, each = 4), u, ord = 4)[, -1]
+plot(u, cbind(1, basis) %*% fit$coefficients, type = "l", lwd = 2,
+     xlab = "rank of the previous day's return", ylab = "conditional mean (%)")
+abline(h = mean(y), lty = 2)
+```
+
+The conditional mean is flat, at about zero, over the lower quarter of the distribution of the
+previous day's return and rises to about 0.2% after the largest gains, against an unconditional
+mean of 0.08%: a monotone but markedly non-linear relation, which the first-order autocorrelation
+summarises poorly.
+
+## Reproducibility
+
+Package functions never set the seed. The bootstrap weights and the projection directions are
+drawn with R's random number generator: call `set.seed()` before a test, or pass the weights
+explicitly with `weights = mdh_weights(B, length(y))`, which also lets several tests share the
+same bootstrap draws. The directions used by a projection design are returned in
+`$design$directions` and can be passed back with `directions =`.
+
+## Reproducing the paper
+
+The scripts that reproduce the simulation studies and the application of the paper are installed
+with the package:
+
+```{r paper, eval = FALSE}
+file.copy(system.file("paper", package = "mdhtest"), "~/mdhtest-paper", recursive = TRUE)
+```
+
+Their `README.md` says which table each script reproduces and how to run them: a quick run of
+the whole pipeline takes a few minutes, the full simulation about a day of computing time on one
+core, spread over as many cores as are available.
+
+## References
+
+Choi, I. (1999). Testing the random walk hypothesis for real exchange rates. *Journal of
+Applied Econometrics*, 14(3), 293–308.
+
+Domínguez, M. A. and Lobato, I. N. (2003). Testing the martingale difference hypothesis.
+*Econometric Reviews*, 22(4), 351–377.
+
+Escanciano, J. C. and Lobato, I. N. (2009). An automatic portmanteau test for serial correlation.
+*Journal of Econometrics*, 151(2), 140–149.
+
+Escanciano, J. C. and Mayoral, S. (2010). Data-driven smooth tests for the martingale difference
+hypothesis. *Computational Statistics & Data Analysis*, 54(8), 1983–1998.
+
+Escanciano, J. C. and Velasco, C. (2006). Generalized spectral tests for the martingale
+difference hypothesis. *Journal of Econometrics*, 134(1), 151–185.
+
+Kim, J. H. (2009). Automatic variance ratio test under conditional heteroskedasticity.
+*Finance Research Letters*, 6(3), 179–185.
+
+Pelagatti, M. (2026). Testing the martingale difference hypothesis with rank-transformed spline
+regressions. Working paper, University of Milano-Bicocca.

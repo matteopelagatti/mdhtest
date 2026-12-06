@@ -1,0 +1,71 @@
+---
+output: github_document
+---
+
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "man/figures/README-",
+  out.width = "100%"
+)
+```
+
+# mdhtest
+
+<!-- badges: start -->
+<!-- badges: end -->
+
+mdhtest tests the martingale difference hypothesis: that the conditional mean of a time series
+given its past is constant (or zero). It implements the rank/spline regression tests of Pelagatti
+(2026), in which the series is regressed on cubic B-spline functions of the ranks of its own lags
+and the joint significance of the regressors is assessed with a wild bootstrap. Four designs are
+available (additive, pairwise products, cross products, random projections), as well as
+data-driven sequential versions. The package also implements the five tests the paper compares
+them with: the automatic portmanteau test of Escanciano and Lobato (2009), the automatic variance
+ratio test of Choi (1999) with the wild bootstrap of Kim (2009), the Cramér–von Mises and Kolmogorov–Smirnov tests of Domínguez and
+Lobato (2003), the generalized spectral test of Escanciano and Velasco (2006) and the data-driven
+smooth test of Escanciano and Mayoral (2010).
+
+## Installation
+
+The repository is private for now. With a GitHub personal access token that can read it
+(stored, for example, in the `GITHUB_PAT` environment variable):
+
+``` r
+# install.packages("remotes")
+remotes::install_github("matteopelagatti/mdhtest", build_vignettes = TRUE)
+```
+
+## Example
+
+Daily log returns of the Swiss SMI index, 1991–1998:
+
+```{r example}
+library(mdhtest)
+y <- 100 * diff(log(EuStockMarkets[, "SMI"]))
+set.seed(1)
+mdh_reg(y, lags = 1)                   # additive design, one lag, wild bootstrap
+mdh_seq(y)$p.value                     # sequential test, two lags
+mdh_aq(y)$p.value                      # automatic portmanteau test
+```
+
+The regression test with one lag rejects, while the autocorrelation-based portmanteau test does
+not: the conditional mean of the SMI return is a monotone but markedly non-linear function of the
+previous day's return. See `vignette("mdhtest")` for the designs, the choice of statistic and
+critical values, the sequential tests and the competitors.
+
+## Reproducing the paper
+
+`inst/paper/` (installed as `system.file("paper", package = "mdhtest")`) contains the scripts
+that reproduce the simulation studies and the application of the paper, with seeded, parallel
+and resumable execution, the LaTeX tables and figures, and a comparison with the paper's
+results. A quick run of the whole pipeline (`Rscript run_all.R --quick`) takes about three
+minutes; the full simulation takes about 44 core-hours (12-15 hours on a 4-core laptop). See `inst/paper/README.md`.
+
+## Reference
+
+Pelagatti, M. (2026). Testing the martingale difference hypothesis with rank-transformed spline
+regressions. Working paper, University of Milano-Bicocca.
