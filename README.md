@@ -5,6 +5,7 @@
 
 <!-- badges: start -->
 
+[![R-CMD-check](https://github.com/matteopelagatti/mdhtest/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/matteopelagatti/mdhtest/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 mdhtest tests the martingale difference hypothesis: that the conditional
