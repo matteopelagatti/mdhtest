@@ -28,7 +28,7 @@ avr_stat_cols <- function(Ymat) {
 avr_core <- function(y, W = NULL, demean = TRUE) {
   yd <- if (demean) y - mean(y) else y
   s <- avr_stat_cols(yd)
-  out <- list(stat = s$stat, vrsum = s$vrsum)
+  out <- list(stat = s$stat, vrsum = s$vrsum, lq = s$lq)
   if (!is.null(W)) {
     sb <- avr_stat_cols(t(W) * yd)$stat
     out$p_boot <- mean(abs(sb) > abs(s$stat))
